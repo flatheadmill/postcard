@@ -18,8 +18,11 @@ your checked Slack identity.
 
 Slack commands quietly renew due grants before taking their access snapshot.
 Renewer performs one maintenance pass over saved accounts for a scheduler.
-Watch reports credential-health changes and waits for same-account login
-when access is unavailable, independently of unread-message notifications.
+Watch stops on a failed renewal, unusable access or failed Slack request.
+
+For a standing Muster window, watch must run beneath `muster monitor`; a direct
+watch only writes stdout and cannot wake the window. Run `postcard watch --help`
+for the exact composition, failure and notification contract.
 
 Slack remains the human interface. Postcard preserves literal message data
 and exposes pagination for the caller to continue explicitly.
