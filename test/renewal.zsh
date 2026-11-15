@@ -376,7 +376,7 @@ function start_watch {
     print -r -- '{"ok":true,"team_id":"T_FIXTURE","user_id":"U_FIXTURE"}' > $POSTCARD_TEST_POST/auth.test.json
     print -r -- '{"ok":true,"user":{"id":"U_FIXTURE","profile":{"display_name":"Jane Doe"}}}' > $POSTCARD_TEST_POST/users.info.json
     print -r -- 28 > $POSTCARD_TEST_POST/chat.postMessage.status
-    $root/bin/postcard --account widgets post --channel C012FIXTURE --model Codex <<< 'A fixture post.' > $case_dir/out 2> $case_dir/err
+    $root/bin/postcard --account widgets post --channel C012FIXTURE --model codex <<< 'A fixture post.' > $case_dir/out 2> $case_dir/err
     result=$?
     check 'renewal precedes post, whose uncertain write keeps status 4' test $result -eq 4
     check 'post used renewed snapshot' rg -Fxq 'Authorization: Bearer fixture-new-secret' $POSTCARD_TEST_POST/chat.postMessage.header

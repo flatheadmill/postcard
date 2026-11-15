@@ -9,7 +9,7 @@ autoload -Uz warn abend postcard_account_read postcard_grant_check postcard_sent
 typeset -A zshctl=(argzero $root/bin/postcard)
 source $root/bin/postcard
 source $root/share/postcard/commands/post/command.zsh
-typeset o_account=widgets o_model=Codex o_channel=C012TARGET o_ts=1.000000
+typeset o_account=widgets o_model=codex o_channel=C012TARGET o_ts=1.000000
 typeset -a o_attach=( $POSTCARD_TEST_FILES/source $POSTCARD_TEST_FILES/second )
 typeset account_grant renewal_health renewal_message postcard_account_cleanup=''
 integer grant_usable=0

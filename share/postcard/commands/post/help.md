@@ -9,7 +9,7 @@ An exact U or W user ID whose direct conversation will be opened.
 # opt ts -- < parent >
 An asserted parent timestamp. Requires --channel and a history preflight.
 # opt model -- < name >
-Required composing-model label for the card's attribution.
+Required composing model: codex, claude or grok (lowercase).
 # opt slug -- < name >
 Optional composing window, displayed on the card and recorded for watch.
 # opt where -- < name >
@@ -27,9 +27,9 @@ destinations are not accepted.
 
 The body is UTF-8 Markdown, from 1 through 12,000 characters, without NUL.
 With attachments it may be empty; file-only invocations use </dev/null.
-Trailing newlines are preserved. The model label is 1 through 64 letters,
-numbers, spaces, dots, slashes, underscores or hyphens, beginning with a
-letter or number. The context and escaped fallback must also fit Slack's
+Trailing newlines are preserved. The model argument is codex, claude or grok,
+in lowercase; the card displays Codex, Claude or Grok.
+The context and escaped fallback must also fit Slack's
 3,000- and 40,000-character limits. Oversized content is rejected, not split.
 
 The command checks auth.test against the saved workspace and user, then
@@ -137,24 +137,24 @@ when available. No failure causes a retry or a fallback destination.
 ## EXAMPLES
 ```sh
 printf '%s\n' 'The review is ready.' | \
-    postcard --account widgets post --model Codex --user U012ABC3456
+    postcard --account widgets post --model codex --user U012ABC3456
 
 printf '%s\n' 'The shipment is confirmed.' | \
-    postcard --account widgets post --model Codex \
+    postcard --account widgets post --model codex \
         --channel C0123456789 --ts 1700000000.000000
 
 printf '%s\n' 'The shipment is confirmed.' | \
-    postcard --account widgets post --model Codex --alias planning
+    postcard --account widgets post --model codex --alias planning
 
 printf '%s\n' 'The review is ready.' | \
-    postcard --account widgets post --model Codex --alias planning \
+    postcard --account widgets post --model codex --alias planning \
         --slug workshop --where harbor
 
 printf '%s\n' 'The report and data are attached.' | \
-    postcard --account widgets post --model Codex --alias planning \
+    postcard --account widgets post --model codex --alias planning \
         --attach report.pdf --attach measurements.csv
 
-postcard --account widgets post --model Codex --alias planning \
+postcard --account widgets post --model codex --alias planning \
     --attach report.pdf </dev/null
 ```
 ## OPTIONS

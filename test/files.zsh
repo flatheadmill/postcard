@@ -59,7 +59,7 @@ function setup_case {
     print -r -- 'protected' > $case_dir/protected
 }
 function post {
-    $root/bin/postcard --account widgets post --model Codex --channel C012TARGET --ts 1.000000 \
+    $root/bin/postcard --account widgets post --model codex --channel C012TARGET --ts 1.000000 \
         --attach $case_dir/source --attach $case_dir/second "$@" < $case_dir/input > $case_dir/out 2> $case_dir/err
     result=$?
 }
@@ -152,7 +152,7 @@ function cancel {
 
     setup_case top-level
     change $case_dir/files.completeUploadExternal.json 'del(.files[].shares.private.C012TARGET[].thread_ts)'
-    $root/bin/postcard post --channel C012TARGET --model Codex --attach $case_dir/source --attach $case_dir/second \
+    $root/bin/postcard post --channel C012TARGET --model codex --attach $case_dir/source --attach $case_dir/second \
         < $case_dir/input > $case_dir/out 2> $case_dir/err
     result=$?
     check 'top-level completion records no asserted parent' jq -e '.requested.thread_ts==null and .thread_ts==null and .ts=="2.000000"' $case_dir/out
@@ -161,13 +161,13 @@ function cancel {
     setup_case alias
     jq -n '{version:1,binding:{client_id:"123.456",team_id:"T012TEAM",user_id:"U012SENDER"},
         aliases:{planning:{channel:"C012TARGET",ts:"1.000000"}}}' > ${credentials:h}/aliases.json
-    $root/bin/postcard post --alias planning --model Codex --attach $case_dir/source --attach $case_dir/second \
+    $root/bin/postcard post --alias planning --model codex --attach $case_dir/source --attach $case_dir/second \
         < $case_dir/input > $case_dir/out 2> $case_dir/err
     check 'attachment post resolves the account-local alias' jq -e '.requested=={channel:"C012TARGET",thread_ts:"1.000000"}' $case_dir/out
 
     setup_case dm
     change $case_dir/files.completeUploadExternal.json 'del(.files[].shares)'
-    $root/bin/postcard post --user U012TARGET --model Codex --attach $case_dir/source --attach $case_dir/second \
+    $root/bin/postcard post --user U012TARGET --model codex --attach $case_dir/source --attach $case_dir/second \
         < $case_dir/input > $case_dir/out 2> $case_dir/err
     check 'attachment post uses the checked opened DM' jq -e '.requested=={channel:"D012TARGET",thread_ts:null}' $case_dir/out
     check 'DM is checked before uploads and completion' calls auth.test users.info conversations.open allocate-1 bytes-1 allocate-2 bytes-2 files.completeUploadExternal
@@ -255,7 +255,7 @@ function cancel {
     typeset literal=$case_dir/$'-quote " $(untouched) \\ café\n.txt'
     mv $case_dir/source "$literal"
     change $case_dir/files.completeUploadExternal.json '.files|=.[0:1]'
-    $root/bin/postcard post --model Codex --channel C012TARGET --ts 1.000000 --attach "$literal" \
+    $root/bin/postcard post --model codex --channel C012TARGET --ts 1.000000 --attach "$literal" \
         < $case_dir/input > $case_dir/out 2> $case_dir/err
     result=$?
     check 'literal filename survives shell and JSON boundaries' jq -e --arg name "${literal:t}" '.files[0].name==$name' $case_dir/out
@@ -406,7 +406,7 @@ function cancel {
         setup_case cancel-$phase
         export POSTCARD_TEST_GATE=$phase
         if [[ $phase == (bytes-1|files.completeUploadExternal|chat.getPermalink|sent) ]]; then
-            $root/bin/postcard post --model Codex --channel C012TARGET --ts 1.000000 \
+            $root/bin/postcard post --model codex --channel C012TARGET --ts 1.000000 \
                 --attach $case_dir/source --attach $case_dir/second < $case_dir/input > $case_dir/out 2> $case_dir/err &
         else
             $root/bin/postcard fetch --file F012FILE1 --output $case_dir/destination > $case_dir/out 2> $case_dir/err &

@@ -253,8 +253,13 @@ function :execute:post {
     [[ ! -v o_user || $o_user =~ '^[UW][A-Z0-9]+$' ]] || abend 'invalid user ID'
     [[ ! -v o_ts || ( -v o_channel && $o_ts == <->.<-> ) ]] ||
         abend '--ts requires --channel and a decimal parent timestamp'
-    [[ $o_model =~ '^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,63}$' ]] ||
-        abend 'model must be 1–64 letters, numbers, spaces, dots, slashes, underscores or hyphens, starting with a letter or number'
+    typeset model
+    case $o_model in
+        (codex) model=Codex ;;
+        (claude) model=Claude ;;
+        (grok) model=Grok ;;
+        (*) abend 'model must be codex, claude or grok' ;;
+    esac
 
     typeset account content body decoded output name card receipt linked scope aliases resolved option
     typeset directory=${functions_source[:execute:post]:A:h}
@@ -293,7 +298,7 @@ function :execute:post {
     postcard_post_request auth.test --data '' || return
     postcard_post_request users.info --get --data-urlencode "user=$fields[3]" || return
     name=$output
-    card=$(printf '%s\n%s' "$body" "$name" | jq -ces --arg model "$o_model" \
+    card=$(printf '%s\n%s' "$body" "$name" | jq -ces --arg model "$model" \
         --arg slug "${o_slug-}" --arg where "${o_where-}" \
         -f $directory/card.jq 2>/dev/null) || {
         warn 'card context or fallback text exceeds Slack limits'; return 1

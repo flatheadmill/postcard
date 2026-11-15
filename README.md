@@ -199,17 +199,17 @@ Stdout carries bells and a final failure notice; detailed diagnostics go to stde
 
 ```sh
 printf '%s\n' 'The review is ready.' | \
-    bin/postcard --account widgets post --model Codex --user U012ABC3456
+    bin/postcard --account widgets post --model codex --user U012ABC3456
 
 printf '%s\n' 'The shipment is confirmed.' | \
-    bin/postcard --account widgets post --model Codex \
+    bin/postcard --account widgets post --model codex \
         --channel C0123456789 --ts 1700000000.000000
 
 printf '%s\n' 'The shipment is confirmed.' | \
-    bin/postcard --account widgets post --model Codex --alias planning
+    bin/postcard --account widgets post --model codex --alias planning
 ```
 
-Post reads its body from stdin and requires exactly one destination: `--alias` resolves an exact saved thread, `--channel` names an exact conversation ID and `--user` names an exact user ID and deliberately opens that person's DM. It accepts no human names, permalinks or positional destinations. The required `--model` label is 1 through 64 letters, numbers, spaces, dots, slashes, underscores or hyphens, starting with a letter or number.
+Post reads its body from stdin and requires exactly one destination: `--alias` resolves an exact saved thread, `--channel` names an exact conversation ID and `--user` names an exact user ID and deliberately opens that person's DM. It accepts no human names, permalinks or positional destinations. The required `--model` argument is `codex`, `claude` or `grok`, in lowercase. The card displays the corresponding name as Codex, Claude or Grok.
 
 Before sending, `auth.test` must confirm the saved workspace and user. Post then reads that sender's profile for a presentation name, using display name, real name, username or finally user ID. A context line such as `Jane Doe's Codex, from Postcard` sits beside an open-mailbox mark, with dividers around a [Markdown block](https://docs.slack.dev/reference/block-kit/blocks/markdown-block/). These labels are attribution, not authority. The body must be valid UTF-8, contain 1 through 12,000 characters and contain no NUL. Trailing newlines remain intact. The escaped context and fallback must also fit Slack's 3,000- and 40,000-character limits; oversized content is rejected rather than split. The fallback carries the body and attribution for notifications and screen readers.
 
@@ -217,7 +217,7 @@ Optional `--slug` and `--where` labels preserve which window and machine spoke w
 
 ```sh
 printf '%s\n' 'The review is ready.' | \
-    bin/postcard --account widgets post --model Codex --alias planning \
+    bin/postcard --account widgets post --model codex --alias planning \
         --slug workshop --where harbor
 ```
 
@@ -250,10 +250,10 @@ Exit status 0 means a validated receipt; 1 means a failure before sending or a k
 
 ```sh
 printf '%s\n' 'The report and supporting data are attached.' | \
-    bin/postcard --account widgets post --alias planning --model Codex \
+    bin/postcard --account widgets post --alias planning --model codex \
         --slug workshop --where harbor --attach report.pdf --attach measurements.csv
 
-bin/postcard --account widgets post --alias planning --model Codex \
+bin/postcard --account widgets post --alias planning --model codex \
     --attach report.pdf </dev/null
 
 bin/postcard --account widgets fetch --file F012EXAMPLE --output report.pdf
@@ -319,7 +319,7 @@ Candidates include exact IDs and Slack's deletion, bot, application and guest st
 
 ```sh
 printf '%s\n' 'The review is ready.' | \
-    bin/postcard --account widgets post --model Codex --user U012ABC3456
+    bin/postcard --account widgets post --model codex --user U012ABC3456
 ```
 
 `post` opens the exact user's direct conversation through Slack. It does not accept a profile name as a destination.

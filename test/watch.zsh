@@ -70,7 +70,7 @@ function send {
     post_response "$posted"
     POSTCARD_TEST_POST=$case_dir/post POSTCARD_TEST_SENT_FILE=$sent_dir/$posted.json \
         $root/bin/postcard --account widgets post \
-        --channel C012FIXTURE --ts 1.000000 --model Codex "$@" \
+        --channel C012FIXTURE --ts 1.000000 --model codex "$@" \
         <<< 'The review is ready.' > $case_dir/post/out 2> $case_dir/post/err
 }
 function no_stages {
@@ -283,7 +283,7 @@ function lifetime_open {
     post_response 2.0
     POSTCARD_TEST_POST=$case_dir/post POSTCARD_TEST_WATCH=$case_dir/late-post \
         POSTCARD_TEST_WATCH_GATE=sent-1 $root/bin/postcard --account widgets post \
-        --channel C012FIXTURE --ts 1.000000 --model Codex --slug workshop \
+        --channel C012FIXTURE --ts 1.000000 --model codex --slug workshop \
         <<< 'The review.' > $case_dir/post/out 2> $case_dir/post/err &
     posting=$!
     check 'confirmed local send pauses before receipt publication' await test -e $case_dir/late-post/ready
@@ -330,7 +330,7 @@ function lifetime_open {
     setup_sent root-receipt
     post_response 1.000000 ''
     POSTCARD_TEST_POST=$case_dir/post $root/bin/postcard --account widgets post --channel C012FIXTURE \
-        --model Codex --slug workshop <<< 'The parent.' > $case_dir/post/out 2> $case_dir/post/err
+        --model codex --slug workshop <<< 'The parent.' > $case_dir/post/out 2> $case_dir/post/err
     check 'top-level confirmed post saves a null parent' $POSTCARD_TEST_JQ -e '.thread_ts==null' $sent_dir/1.000000.json
     replace $record '.through="0.0"'
     page 1 '[{ts:"1.000000",thread_ts:"1.000000"}]'
@@ -369,7 +369,7 @@ function lifetime_open {
                 post_response 2.0
                 export POSTCARD_TEST_WATCH_GATE=$phase
                 POSTCARD_TEST_POST=$case_dir/post $root/bin/postcard --account widgets post \
-                    --channel C012FIXTURE --ts 1.000000 --model Codex --slug workshop \
+                    --channel C012FIXTURE --ts 1.000000 --model codex --slug workshop \
                     <<< 'The review.' > $case_dir/post/out 2> $case_dir/post/err &
                 process=$!
             fi
@@ -391,7 +391,7 @@ function lifetime_open {
     fill_pipe || exit 1
     post_response 2.0
     POSTCARD_TEST_POST=$case_dir/post POSTCARD_TEST_SENT_FILE=$sent_file $root/bin/postcard --account widgets post \
-        --channel C012FIXTURE --ts 1.000000 --model Codex --slug workshop \
+        --channel C012FIXTURE --ts 1.000000 --model codex --slug workshop \
         <<< 'The review.' > $case_dir/pipe 2> $case_dir/post/err &
     process=$!
     check 'post records proof before its output can block' await test -f $sent_file
