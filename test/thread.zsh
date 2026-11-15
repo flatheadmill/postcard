@@ -201,6 +201,28 @@ function rejects_response {
     check 'after never saves progress' test ! -e $XDG_STATE_HOME
     check 'continuation preserves credentials' unchanged
 
+    setup_case parent-beside-limit
+    save_grant
+    change_response '.messages += [
+        {ts:"1700000000.000001",thread_ts:"1700000000.000000",text:"First reply."},
+        {ts:"1700000000.000002",thread_ts:"1700000000.000000",text:"Second reply."}
+    ]'
+    run_thread thread "${address[@]}" --count 2
+    check 'reply limit permits the addressed parent in addition' test $result -eq 0
+    check 'parent and bounded replies remain whole and ordered' $POSTCARD_TEST_JQ -e \
+        '.paging.count==2 and [.messages[].ts]==[
+            "1700000000.000000","1700000000.000001","1700000000.000002"]' $case_dir/out
+
+    setup_case extra-without-parent
+    save_grant
+    change_response '.messages=[
+        {ts:"1700000000.000001",thread_ts:"1700000000.000000"},
+        {ts:"1700000000.000002",thread_ts:"1700000000.000000"},
+        {ts:"1700000000.000003",thread_ts:"1700000000.000000"}
+    ]'
+    run_thread thread "${address[@]}" --count 2
+    check 'an extra reply without the addressed parent is rejected' failed
+
     typeset value option
     for value in 0 101 -1 1.5 '1+1' nope 999999999999999999999999 ''; do
         setup_case invalid-count-${value:-empty}
@@ -384,7 +406,7 @@ function rejects_response {
     rejects_response numeric-parent '.messages[0].thread_ts=17'
     rejects_response diagnostic-parent '.messages[0].thread_ts="fixture-thread-secret"'
     rejects_response newline-parent '.messages[0].thread_ts="1700000000.000001\n"'
-    rejects_response oversized-page '.messages=[range(21) | {ts:"1700000000.000000"}]'
+    rejects_response oversized-page '.messages=[range(22) | {ts:"1700000000.000000"}]'
     rejects_response wrong-metadata '.response_metadata=[]'
     rejects_response numeric-cursor '.response_metadata.next_cursor=17'
     rejects_response object-cursor '.response_metadata.next_cursor={}'

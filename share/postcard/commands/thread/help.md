@@ -7,7 +7,7 @@ An exact conversation ID. Requires --ts.
 # opt ts -- < parent >
 A parent timestamp, passed as a decimal string. Requires --channel.
 # opt count -- < number >
-Requested messages per page, from 1 through 100. Defaults to 20.
+Requested replies per page, from 1 through 100. Defaults to 20. Slack may also return the addressed parent.
 # opt reader -- < name >
 Read every continuation and save progress under an account-local name.
 # opt cursor -- < token >
@@ -20,8 +20,9 @@ Display help for `thread`.
 ## DESCRIPTION
 Retrieve a thread using the selected account's Slack user grant. Without
 --reader, the command makes one request and returns one JSON object. Count
-is a per-request bound; Slack may return fewer messages while still providing
-a continuation. A reader follows every continuation before returning.
+is a per-request reply bound; Slack may additionally prepend the addressed
+parent and may return fewer replies while still providing a continuation. A
+reader follows every continuation before returning.
 
 Select the account before the command with `postcard --account NAME thread`.
 With no selector, exactly one saved credentials entry must exist, including
@@ -75,8 +76,9 @@ arguments. Once its record exists, use the continuation form.
 Every request uses one grant snapshot and the original lower boundary. Short
 and empty continuing pages are followed; repeated cursors and malformed or
 failed later pages refuse the whole traversal before output. Count remains
-the page size, not a total cap. Traversal cost and final JSON assembly memory
-can grow with the complete result.
+the requested reply page size, not a total cap; each page may also contain the
+addressed parent. Traversal cost and final JSON assembly memory can grow with
+the complete result.
 
 Reader output contains `account`, `team\_id`, `user\_id`, `reader`, `channel`,
 `ts`, `generation`, `after`, `through`, and `messages`. Generation is the

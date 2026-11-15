@@ -67,7 +67,7 @@ bin/postcard --account widgets thread --channel C0123456789 \
     --ts 1700000000.000000 --count 20
 ```
 
-Thread makes one `conversations.replies` request for an exact channel and asserted parent timestamp. Count defaults to 20 and accepts integers from 1 through 100. It is a requested page bound, not a promised result count. Optional `--after TIMESTAMP` selects messages strictly newer than that boundary within this page. Timestamps remain decimal strings with their fractional digits intact.
+Thread makes one `conversations.replies` request for an exact channel and asserted parent timestamp. Count defaults to 20 and accepts integers from 1 through 100. It bounds requested replies; Slack may additionally prepend the addressed parent, including on continuation pages. It is not a promised result count. Optional `--after TIMESTAMP` selects messages strictly newer than that boundary within this page. Timestamps remain decimal strings with their fractional digits intact.
 
 The output carries the saved account and identity, the requested address and boundary, request paging parameters, and Slack's original message objects:
 
@@ -134,7 +134,7 @@ bin/postcard --account widgets thread --reader workshop
 
 Initialize a named reader with an exact address, using either `--alias` or `--channel ID --ts PARENT`, and an explicit `--after` boundary chosen from observed message timestamps. Later invocations supply only the reader name and any page-size preference. Reader names use the alias name grammar and belong to the selected account. An existing reader rejects address arguments and `--after`; there is no reset or retarget operation. Its saved client, workspace and user binding must still match the account. Rebinding an alias does not redirect a reader.
 
-A reader follows every reported continuation, including short and empty intermediate pages, using one grant snapshot and the original boundary throughout. `--count` remains the requested page size, default 20 and range 1–100; it does not cap the complete result. `--cursor` cannot accompany `--reader`. Repeated cursors, failed requests and malformed later pages refuse the complete traversal before output. There is no aggregate traversal deadline or result cap, and final JSON assembly can hold the whole result in memory.
+A reader follows every reported continuation, including short and empty intermediate pages, using one grant snapshot and the original boundary throughout. `--count` remains the requested reply page size, default 20 and range 1–100; Slack may additionally prepend the addressed parent to each page, and the count does not cap the complete result. `--cursor` cannot accompany `--reader`. Repeated cursors, failed requests and malformed later pages refuse the complete traversal before output. There is no aggregate traversal deadline or result cap, and final JSON assembly can hold the whole result in memory.
 
 The reader returns one document:
 

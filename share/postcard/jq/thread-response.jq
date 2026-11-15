@@ -13,9 +13,12 @@ if .ok == false then
     else error("thread request failed") end
 else require(.ok == true) end |
 require(.messages | type == "array") |
-require((.messages | length) <= $count) |
 require(all(.messages[]; type == "object" and (.ts | timestamp)
     and (.thread_ts == null or .thread_ts == "" or (.thread_ts | timestamp)))) |
+# Slack counts replies against limit and may additionally prepend the addressed
+# parent, including on cursor pages. Only that exact extra object is permitted.
+require((.messages | length) <= $count or
+    ((.messages | length) == $count + 1 and .messages[0].ts == $ts)) |
 require(if has("has_more") then .has_more | type == "boolean" else true end) |
 require(.response_metadata == null or (.response_metadata | type == "object")) |
 .response_metadata.next_cursor as $next |
