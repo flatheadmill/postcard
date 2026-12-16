@@ -1,0 +1,96 @@
+setopt localoptions localtraps pipefail no_bgnice extendedglob
+zmodload zsh/net/socket zsh/system zsh/zselect zsh/datetime zsh/parameter zsh/stat || return
+typeset share=${functions_source[postcard_serve]:A:h:h}
+typeset state_root=${XDG_STATE_HOME:-$HOME/.local/state}/postcard
+typeset base=$state_root/follows reader_root=$state_root/accounts
+typeset socket=$base/control.sock registry=$base/inventory.json run work
+typeset -A defs targets labels intervals pins pending
+typeset -A phase reason last_probe due since blocked
+typeset -A pids kinds scratch generation overdue
+typeset -A maintenance_due maintenance_reason maintenance_state
+integer listener=-1 lockfd=-1 stopfd=-1 stopping=0 fatal=0 sequence=0 capacity=4 round_robin=0
+typeset key id line saved
+typeset muster_bin=${commands[muster]:-} mail_timeout=${commands[timeout]:-${commands[gtimeout]:-}}
+[[ -n $muster_bin && -n $mail_timeout ]] || abend 'serve requires muster and timeout or gtimeout on PATH'
+umask 077
+for id in "$state_root" "$base"; do
+    [[ ! -L $id && ( ! -e $id || ( -d $id && -O $id ) ) ]] || abend 'invalid follow state directory'
+    mkdir -p -- "$id" && chmod 700 "$id" || return
+done
+[[ ! -L $base/owner.lock && ( ! -e $base/owner.lock || ( -f $base/owner.lock && -O $base/owner.lock ) ) ]] ||
+    abend 'invalid owner lock'
+: >> $base/owner.lock || return
+zsystem flock -t 0.001 -f lockfd $base/owner.lock || abend 'Postcard follow owner is busy'
+source "$share/serve-workers.zsh" || return
+source "$share/serve-owner.zsh" || return
+# The stable lock serializes bind, orphan-path recovery, and unlink at stop.
+# A worker closes both inherited descriptors before doing anything else.
+{
+    [[ ! -L $socket && ( ! -e $socket || ( -S $socket && -O $socket ) ) ]] || abend 'invalid follow socket'
+    if [[ -S $socket ]]; then
+        command rm -- "$socket" || return
+    fi
+    # A hard stop can leave temporary Slack pages. The owner lock is ours
+    # now; work from that previous instance can never authorize another send.
+    typeset previous
+    for previous in "$base"/.run.??????(N/); do
+        [[ ! -L $previous && -O $previous ]] || abend 'invalid abandoned follow scratch directory'
+        command rm -rf -- "$previous" || return
+    done
+    run=$(mktemp -d "$base/.run.XXXXXX") || return
+    work=$run/control
+    mkdir "$work" || return
+    if [[ -e $registry || -L $registry ]]; then
+        [[ -f $registry && ! -L $registry && -O $registry ]] || abend 'invalid follow inventory'
+        saved=$(jq -ces -L $share/jq 'include "follow"; inventory' "$registry") ||
+            abend 'invalid follow inventory'
+        typeset rows=$(print -r -- "$saved" | jq -c '.[]') || return
+        for line in ${(f)rows}; do
+            postcard_follow_load "$line" || return
+        done
+    fi
+    zsocket -l "$socket" || return
+    listener=$REPLY
+    trap 'stopping=1' INT TERM HUP
+    trap '' PIPE
+    while (( !stopping && !fatal )); do
+        postcard_follow_tick || { fatal=1; break; }
+        if zselect -r -t 20 $listener; then
+            zsocket -a $listener || { (( stopping )) || fatal=1; break; }
+            integer conn=$REPLY
+            postcard_follow_request $conn
+            (( conn == stopfd )) || exec {conn}>&-
+        fi
+    done
+} always {
+    # A probe only observes. Finish outstanding grant exchanges and sends;
+    # persist a receipt even when stop arrived while that send was in flight.
+    stopping=1
+    for id in ${(k)pids}; do
+        if [[ $kinds[$id] == probe ]]; then
+            kill -TERM "$pids[$id]" 2>/dev/null
+            kill -CONT "$pids[$id]" 2>/dev/null
+        fi
+    done
+    for id in ${(k)pids}; do
+        wait $pids[$id] 2>/dev/null
+        if [[ $kinds[$id] == mail && -n $defs[$id] && -s $scratch[$id]/result ]]; then
+            postcard_follow_complete "$id" || fatal=1
+        fi
+    done
+    if (( listener >= 0 )); then
+        command rm -- "$socket" || fatal=1
+        exec {listener}>&-
+    fi
+    [[ -z $run ]] || command rm -rf -- "$run"
+    zsystem flock -u $lockfd
+    if (( stopfd >= 0 )); then
+        if (( fatal )); then
+            print -r -u $stopfd -- '{"error":"owner shutdown failed"}'
+        else
+            print -r -u $stopfd -- '{"owner":"stopped"}'
+        fi
+        exec {stopfd}>&-
+    fi
+}
+(( !fatal ))

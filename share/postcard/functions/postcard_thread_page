@@ -1,16 +1,45 @@
 # The command owns work, the grant snapshot and the fixed thread address.
 # Waiting on the child lets its signal trap cancel an in-flight request. The
-# bearer header stays in a pipe; only the response body goes to private scratch.
+# bearer header stays in a pipe. Responses go only to private scratch.
 typeset -a request=( --data-urlencode "channel=$channel" --data-urlencode "ts=$ts"
     --data-urlencode "limit=$count" )
 [[ -z $cursor ]] || request+=( --data-urlencode "cursor=$cursor" )
 [[ -z $after ]] || request+=( --data-urlencode "oldest=$after" --data-urlencode 'inclusive=false' )
-curl -q --silent --show-error --fail --proto '=https' \
+# The service uses response headers for HTTP failure classes and Retry-After.
+# Foreground readers and watch keep their existing diagnostics and output.
+typeset -a headers=()
+if [[ -n ${probe_deadline:-} ]]; then
+    headers=( --dump-header "$work/headers" )
+fi
+curl -q "${headers[@]}" --silent --show-error --fail --proto '=https' \
     --connect-timeout 10 --max-time 30 --header @- --get \
     "${request[@]}" https://slack.com/api/conversations.replies \
     < <(printf 'Authorization: Bearer %s\n' "$fields[4]") > $work/response &
 integer child=$!
-wait $child || { warn 'Slack thread request failed'; return 1; }
+integer curl_result=0
+wait $child || curl_result=$?
+typeset line http='' retry=''
+typeset -a words
+if [[ -n ${probe_deadline:-} && -f $work/headers ]]; then
+    while IFS= read -r line; do
+        words=( ${=line%$'\r'} )
+        if [[ $words[1] == HTTP/* ]]; then
+            http=$words[2] retry=''
+        elif [[ ${words[1]:l} == retry-after: && $words[2] == <-> && ${#words[2]} -le 9 ]]; then
+            retry=$(( 10#$words[2] ))
+        fi
+    done < $work/headers
+fi
+if (( curl_result )); then
+    if [[ -n ${probe_deadline:-} ]]; then
+        case $http in
+            (429) probe_failure=retry probe_reason=rate_limited probe_delay=${retry:-60} ;;
+            (5[0-9][0-9]) probe_failure=retry probe_reason=slack_unavailable ;;
+            (*) probe_failure=retry probe_reason=transport ;;
+        esac
+    fi
+    warn 'Slack thread request failed'; return 1
+fi
 
 # Validate the complete page before collecting it. Status 13 carries only a
 # checked parent timestamp; all other errors receive fixed diagnostics.
@@ -23,11 +52,13 @@ child=$!
 wait $child
 case $? in
     (0) ;;
-    (10) warn 'Slack rejected the grant; run postcard --account %s login --client-id %s' "${(q)account}" "${(q)fields[1]}"; return 1 ;;
-    (11) warn 'Slack thread request is rate limited; try again later'; return 1 ;;
-    (12) warn 'Slack requires history access for this conversation; run postcard --account %s login --client-id %s' "${(q)account}" "${(q)fields[1]}"; return 1 ;;
-    (13) warn 'requested timestamp is not the returned thread parent; use --ts %s' "$(<$work/page)"; return 1 ;;
-    (14) warn 'Slack rejected the pagination cursor; start a new query'; return 1 ;;
+    (10) probe_failure=stalled probe_reason=grant_rejected; warn 'Slack rejected the grant; run postcard --account %s login --client-id %s' "${(q)account}" "${(q)fields[1]}"; return 1 ;;
+    (11) probe_failure=retry probe_reason=rate_limited probe_delay=${retry:-60}; warn 'Slack thread request is rate limited; try again later'; return 1 ;;
+    (12) probe_failure=stalled probe_reason=missing_scope; warn 'Slack requires history access for this conversation; run postcard --account %s login --client-id %s' "${(q)account}" "${(q)fields[1]}"; return 1 ;;
+    (13) probe_failure=stalled probe_reason=wrong_parent; warn 'requested timestamp is not the returned thread parent; use --ts %s' "$(<$work/page)"; return 1 ;;
+    (14) probe_failure=retry probe_reason=invalid_cursor; warn 'Slack rejected the pagination cursor; start a new query'; return 1 ;;
+    (15) probe_failure=retry probe_reason=slack_unavailable; warn 'Slack thread request failed or returned invalid data'; return 1 ;;
+    (16) probe_failure=stalled probe_reason=conversation_unavailable; warn 'Slack thread request failed or returned invalid data'; return 1 ;;
     (*) warn 'Slack thread request failed or returned invalid data'; return 1 ;;
 esac
 

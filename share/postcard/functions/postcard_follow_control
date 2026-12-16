@@ -1,0 +1,45 @@
+setopt localoptions pipefail
+zmodload zsh/net/socket || return
+typeset operation=$1 base=${XDG_STATE_HOME:-$HOME/.local/state}/postcard/follows
+typeset socket=$base/control.sock library=${functions_source[postcard_follow_control]:A:h:h}/jq
+typeset request answer inventory='[]' fd
+case $operation in
+    (follow|unfollow)
+        [[ -n ${o_account:-} ]] || abend '--account is required'
+        [[ $o_account =~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' && $o_reader =~ '^[a-z0-9][a-z0-9._-]{0,63}$' ]] ||
+            abend 'invalid account or reader'
+        ;;
+esac
+if [[ $operation == follow ]]; then
+    [[ ! -v o_slug ]] || postcard_label_check slug "$o_slug" || return
+    request=$(jq -cen -L $library --arg account "$o_account" --arg reader "$o_reader" \
+        --arg to "$o_to" --arg interval "$o_interval" --arg slug "${o_slug-}" '
+        include "follow";
+        {account:$account, reader:$reader, to:$to, interval:($interval|select(test("^[0-9]+$"))|tonumber),
+         slug:(if $slug=="" then null else $slug end)} | select(definition) | {op:"follow",follow:.}
+    ') || abend 'invalid follow definition'
+else
+    request=$(jq -cn --arg op "$operation" --arg account "${o_account-}" --arg reader "${o_reader-}" \
+        '{op:$op,account:$account,reader:$reader}') || return
+fi
+if ! zsocket "$socket" 2>/dev/null; then
+    if [[ $operation == follows ]]; then
+        if [[ -e $base/inventory.json || -L $base/inventory.json ]]; then
+            [[ -f $base/inventory.json && ! -L $base/inventory.json ]] || abend 'invalid follow inventory'
+            inventory=$(jq -cse -L $library 'include "follow"; inventory' $base/inventory.json) ||
+                abend 'invalid follow inventory'
+        fi
+        print -r -- "$inventory" | jq -c --arg account "${o_account-}" \
+            '{owner:"unreachable",follows:map(select($account=="" or .account==$account))}'
+        return
+    fi
+    abend 'Postcard follow owner is unreachable'
+fi
+fd=$REPLY
+{
+    print -r -u $fd -- "$request" || return 1
+    IFS= read -r -u $fd answer || { warn 'follow owner closed before answering'; return 1; }
+    print -r -- "$answer" | jq -ce 'if has("error") then error(.error) else . end'
+} always {
+    exec {fd}>&-
+}

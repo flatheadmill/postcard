@@ -6,10 +6,12 @@ def nullable: if . == "" then null else . end;
 
 require(length == 1) | .[0] | require(type == "object") |
 if .ok == false then
-    if .error == "token_expired" or .error == "invalid_auth" or .error == "token_revoked" then "" | halt_error(10)
+    if .error == "token_expired" or .error == "invalid_auth" or .error == "token_revoked" or .error == "account_inactive" then "" | halt_error(10)
     elif .error == "ratelimited" then "" | halt_error(11)
     elif .error == "missing_scope" then "" | halt_error(12)
     elif .error == "invalid_cursor" then "" | halt_error(14)
+    elif (.error | IN("internal_error","fatal_error","service_unavailable","request_timeout")) then "" | halt_error(15)
+    elif (.error | IN("not_in_channel","channel_not_found","access_denied")) then "" | halt_error(16)
     else error("thread request failed") end
 else require(.ok == true) end |
 require(.messages | type == "array") |

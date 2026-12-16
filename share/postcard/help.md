@@ -9,7 +9,7 @@ Display help for `postcard`.
 Postcard is machine-facing Slack tooling for programs and language models.
 Login authorizes and saves a local Slack user grant. Search finds messages,
 alias names exact account-local threads, and thread retrieves their messages.
-Watch rings when a named reader has unread messages, without advancing it.
+Watch rings when a named reader has unread messages. Serve owns registered follows and sends their read instructions to Muster. Only thread advances a reader.
 Post sends a Markdown card, optionally with files, to an exact thread,
 conversation or user. Fetch retrieves a Slack-hosted original to a new local
 path and returns a JSON receipt.
@@ -18,11 +18,13 @@ your checked Slack identity.
 
 Slack commands quietly renew due grants before taking their access snapshot.
 Renewer performs one maintenance pass over saved accounts for a scheduler.
-Watch stops on a failed renewal, unusable access or failed Slack request.
+For a standing Muster window, register an existing reader with `follow`
+under a shared `postcard serve` process. Use `follows` to check its state.
+Run the named thread read in each notification to resume watching.
 
-For a standing Muster window, watch must run beneath `muster monitor`; a direct
-watch only writes stdout and cannot wake the window. Run `postcard watch --help`
-for the exact composition, failure and notification contract.
+Foreground `watch` writes to stdout and stops on a failed renewal, unusable
+access or a failed Slack request. See `postcard watch --help` for use with
+`muster monitor`. Do not run both mechanisms for one reader.
 
 Slack remains the human interface. Postcard preserves literal message data
 and exposes pagination for the caller to continue explicitly.

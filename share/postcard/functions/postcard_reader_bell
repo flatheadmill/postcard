@@ -1,0 +1,2 @@
+# The foreground watch and the mailbox both emit this exact read instruction.
+print -r -- 'You have messages: `postcard --account '"$1"' thread --reader '"$2"'`.'

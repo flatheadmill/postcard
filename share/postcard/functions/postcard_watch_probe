@@ -1,0 +1,34 @@
+# One complete watch observation. Its caller pins the grant and boundary.
+cursor='' seen=() found=0
+# Each probe holds its boundary and grant through every page.
+# Own messages remain unread. Follow their pages until an
+# unproven message rings or terminal traversal proves quiet.
+while true; do
+    if (( ${probe_deadline:-0} && EPOCHSECONDS >= probe_deadline )); then
+        probe_failure=retry probe_reason=probe_timeout
+        return 1
+    fi
+    postcard_thread_page || return
+    jq -r -L $directory/../../jq --arg after "$after" \
+        -f $directory/newer.jq $work/page > $work/newer 2>/dev/null &
+    child=$!
+    wait $child || { warn 'cannot compare watch timestamps'; return 1; }
+    candidates=( ${(f)"$(<$work/newer)"} )
+    if (( $#candidates )); then
+        if [[ ! -v o_slug ]] || ! postcard_watch_own; then
+            found=1
+            break
+        fi
+    fi
+    jq -jr '.paging.next_cursor // "" |
+        if contains("\u0000") then error("invalid cursor") else . + "\u0001" end' \
+        $work/page > $work/cursor 2>/dev/null &
+    child=$!
+    wait $child || { warn 'invalid watch pagination cursor'; return 1; }
+    cursor=$(<$work/cursor)
+    cursor=${cursor%$'\1'}
+    [[ -n $cursor ]] || break
+    (( ! ${+seen[$cursor]} )) || { warn 'Slack repeated a pagination cursor'; return 1; }
+    seen[$cursor]=1
+done
+return 0

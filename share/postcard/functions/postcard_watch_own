@@ -1,0 +1,29 @@
+[[ -n $sent_dir ]] || return 1
+typeset parent candidate file contents
+typeset -a receipts=()
+typeset -A attributes=()
+for parent in $sent_parents; do
+    [[ -d $parent && ! -L $parent && -O $parent ]] || return 1
+    zstat -H attributes -- $parent 2>/dev/null || return 1
+    (( (attributes[mode] & 8#77) == 0 )) || return 1
+done
+for candidate in $candidates; do
+    # Whole-page validation already proved a digits-dot-digits ts.
+    file=$sent_dir/$candidate.json
+    [[ -f $file && ! -L $file && -O $file && -r $file ]] || return 1
+    zstat -H attributes -- $file 2>/dev/null || return 1
+    (( (attributes[mode] & 8#77) == 0 )) || return 1
+    contents=$(<$file) || return 1
+    [[ $contents != *$'\0'* ]] || return 1
+    receipts+=( "$candidate" "$contents" )
+done
+# Frame each file separately so malformed or multiple JSON documents
+# cannot borrow another candidate's path when the batch is parsed.
+printf '%s\0' "${receipts[@]}" > $work/receipts || return 1
+jq -e -L $directory/../../jq --arg after "$after" \
+    --arg team "$fields[2]" --arg channel "$channel" \
+    --arg parent "$ts" --arg slug "$o_slug" \
+    --rawfile records $work/receipts -f $directory/own.jq \
+    $work/page > /dev/null 2>/dev/null &
+child=$!
+wait $child

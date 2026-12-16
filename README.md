@@ -162,6 +162,26 @@ The complete output and candidate state are prepared before stdout. Successful o
 
 A failed initialization before publication leaves no reader, so retry with the address and boundary. Once the record exists, use the continuation form. One stable per-reader lock covers state inspection, traversal, stdout and publication. Contention fails promptly as busy. A blocked consumer holds only that reader's lock; other readers and credential replacement remain independent.
 
+## Follow threads from a local service
+
+Start `postcard serve` in a foreground terminal or under your process supervisor. Register each existing account-local reader from another shell. Use separate readers when two windows need independent progress.
+
+```sh
+postcard --account widgets follow --reader planning --to workshop --slug workshop
+postcard follows
+postcard status
+postcard --account widgets unfollow --reader planning
+postcard stop
+```
+
+`--to` addresses the Muster mailbox. The optional `--slug` selects the local send receipts used to suppress own-post bells. The default interval is 15 seconds. Repeating the same registration is safe. To change its thread or destination, unfollow and register the intended reader. Stop any foreground monitor for that reader when moving it to the service.
+
+The owner pins the Slack identity and thread at registration. Up to four workers share the local service; an observation pins its grant and reader generation through pagination. Temporary Slack failures schedule another observation from the saved reader boundary. An observation that exceeds the two-minute probe budget also retries from that boundary. A stalled follow reports the reason in `follows`; repeat its registration after correcting the cause. Account maintenance uses Postcard's existing renewal lock and remains due while readers await a read.
+
+`follows` returns JSON with the saved follows and each live observation, including the last completed probe and the pending generation and inbox filename. With the owner offline it returns saved inventory with `owner:"unreachable"`. `status` checks the live socket. The private control socket and inventory are under `${XDG_STATE_HOME:-$HOME/.local/state}/postcard/follows/`.
+
+The owner sends one addressed read instruction for an observed generation. An ordinary stop and restart retains a confirmed receipt. A crash between inbox publication and saving its receipt can repeat a hint. Only a published reader generation releases it. A Codex TUI returning through Muster checks its own unread mailbox. If it already consumed the mailbox message and stopped before reading Slack, `postcard follows` still shows the pending reader. Unfollowing removes the follow and its pending marker. Reader progress, posted receipts and published mail survive. Registering that reader again can ring for the same unread generation.
+
 ## Watch a Reader
 
 ```sh
@@ -301,7 +321,7 @@ When instructed to reauthorize, run `bin/postcard --account widgets login --clie
 
 ## Planned Commands
 
-The current checkout provides login, search, alias, thread, watch, post, fetch and renewer. Directory search remains planned; the following fictional example describes that future operation.
+Directory search remains planned; the following fictional example describes that future operation.
 
 ### Find a Person
 

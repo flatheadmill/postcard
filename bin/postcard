@@ -13,6 +13,11 @@ function postcard_account {
     postcard_account_read || return
     typeset o_account=$account
     binding=( "$fields[1]" "$fields[2]" "$fields[3]" )
+    # A service maintenance request already pinned its authorized account.
+    if (( $# )) && [[ $fields[1] != "$1" || $fields[2] != "$2" || $fields[3] != "$3" ]]; then
+        warn 'account %s no longer matches the registered follow' "$account"
+        return 1
+    fi
     if (( fields[5] && (fields[5] < EPOCHSECONDS + 3600 || fields[7]) )); then
         postcard_renew
         # Publication, including a failed attempt to clear the marker, decides
